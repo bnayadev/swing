@@ -1,36 +1,58 @@
 ﻿# SWING
 
-SWING is a motion-controlled bowling arcade for one player. Open the console on a laptop or monitor and use a phone as the controller, or play with a keyboard and mouse.
+SWING is a motion-controlled party arcade that runs in the browser. Open the console on a laptop or
+TV, scan the QR code with up to four phones, and every phone becomes a Wii-style motion controller.
+Pick a game, swing, and play. No install, no server, no API keys.
 
 ## Play
 
-1. Open the published GitHub Pages site on the laptop. Choose **Fullscreen** to fill the monitor.
-2. Scan the console QR code with your phone camera. Open the link in Safari on iPhone or Chrome on Android, then tap **Enable motion** and allow access when prompted.
-3. Select **Play bowling** on the console. Hold **A** on the phone, swing underhand, and release **A** to roll. A faster swing sends the ball faster. Tilt the phone left or right relative to how you held it when you pressed **A** to curve the shot. Keep a firm grip on the phone.
-4. Use the console arrow buttons or keyboard arrows to move the ball left or right before a shot. Play ten frames and select **Play again** for a fresh game.
+1. Open the published site on the laptop or TV and choose **Fullscreen**. Click once anywhere to turn on sound.
+2. Scan the QR code with your phone camera (Safari on iPhone, Chrome on Android). Tap **Tap to start**
+   and allow motion access. Each phone gets a color and a name: P1 red, P2 blue, P3 green, P4 yellow.
+3. When everyone is in, press **A** on any phone to open the game library.
+4. Move with the D-pad, press **A** to start. Each game shows how to play for 3 seconds, then begins.
+5. **Home** on a phone pauses the game. Press Home again to quit to the library, or **A** to resume.
 
-For keyboard and mouse play, skip pairing. Aim with **← / →** or the on-screen arrows, then hold and release **Space** or **Hold to bowl**. Holding for about one second charges a full-power roll. The scoreboard shows strikes as **X**, spares as **/**, and cumulative scores once their bonus rolls are known.
+No phone? Keyboard players: **P1** uses Space and the arrow keys, **P2** uses Enter and W A S D.
+Press one of your keys in the lobby to sit down. A short tap on Space or Enter counts as a medium swing.
+Full key list in [PLATFORM.md](PLATFORM.md).
+
+## The controller
+
+Hold the phone upright. It has a D-pad, a big **A**, **B**, plus, minus and home. Every press clicks and
+vibrates for 15 ms on phones that support vibration (iPhone does not). Swing detection runs on the phone
+and the console receives one clean swing event with a speed and direction per swing.
 
 ## Test locally
 
-From this folder, serve the files with any static HTTP server. For example, with Python installed:
+Serve the folder with any static server, for example:
 
     python -m http.server 8000
 
-Open http://localhost:8000 on the laptop. Test aiming, a held mouse release, a keyboard release, a second roll at the remaining pins, the tenth frame, and **Play again**. HTML modules require an HTTP origin, so serve the files instead of opening index.html directly.
+Open http://localhost:8000 for the console. Two more browser windows can act as phones: open the room
+link shown under the QR code. `?demo` adds a Swing Test game that displays every event live.
 
-For a physical controller test, use the deployed HTTPS URL. The QR code points back to the console's current origin, so a laptop localhost URL will also say localhost on the phone. Confirm that the console says **Controller connected** and the phone says **Motion is ready**. Try an easy swing, a faster swing, and a tilted release. Close the phone tab and rescan to check reconnection.
+Motion sensors need HTTPS, so a real phone test needs the deployed site (or a tunnel). The QR code points
+at whatever address the console was opened from.
 
 ## Publish on GitHub Pages
 
-Publish the repository root through GitHub Pages and open the resulting HTTPS URL. All files are served directly with relative paths, including on a repository subpath. There is no build step, application server, or API key.
-
-Internet access is required for the pinned CDN modules. Phone pairing uses PeerJS Cloud for signaling and a WebRTC data channel for controls. If room creation fails, use **Retry pairing**. If a network blocks the controller connection, try putting both devices on the same Wi-Fi or use the desktop controls. Motion data is sent to the console during the session and is never stored by SWING.
+Publish the repository root. Everything uses relative paths, so it works on a repository subpath, and there
+is no build step. Internet access is needed for the pinned CDN modules (three.js, cannon-es, PeerJS, QRCode).
+Pairing uses PeerJS Cloud for signaling and a WebRTC data channel for controls. Motion data goes straight to
+the console during the session and is never stored.
 
 ## Files
 
-- index.html and console.js provide the game menu, pairing, scoreboard, and console controls.
-- remote.html and remote.js provide phone pairing, motion capture, and the A button.
-- lane.js contains the original Three.js scenes and cannon-es simulation.
-- scoring.js handles ten-pin scoring, including tenth-frame bonus rolls.
-- shared.js and style.css contain shared input, room helpers, and styling.
+| | |
+|---|---|
+| `index.html`, `console.js` | The console: lobby, library, how-to countdown, game runner, pause, results |
+| `remote.html`, `remote.js` | The phone controller: buttons, D-pad, motion, feedback, reconnecting |
+| `net.js` | The room: PeerJS pairing, four player slots, reconnecting phones to the same slot |
+| `input.js` | Phones and keyboard become `button`, `swing` and `motion` events; scoped per game |
+| `swing.js` | Swing detection: raw motion in, one `{ speed, direction }` event per swing out |
+| `sfx.js` | Sound effects synthesized with Web Audio (no audio files) |
+| `library.js` | Loads `games/index.js` and checks each game against the contract |
+| `shared.js`, `style.css` | Constants and the platform styles |
+| `demo/swing-test.js` | Built-in test game |
+| `games/` | The games. Contract in [PLATFORM.md](PLATFORM.md) |

@@ -15,7 +15,7 @@
     const available = this.remaining;
     rolls.push(pins);
 
-    if (this.current < 10) {
+    if (this.current < 3) {
       if (pins === 10 || rolls.length === 2) {
         this.frames.push([]);
         this.remaining = 10;
@@ -41,9 +41,9 @@
     return this.frames.map((rolls, index) => {
       const [first, second] = rolls;
       if (first === undefined) return null;
-      if (index === 9 && !this.complete) return null;
+      if (index === 2 && !this.complete) return null;
       const next = this.frames.slice(index + 1).flat();
-      if (index === 9) total += rolls.reduce((sum, pins) => sum + pins, 0);
+      if (index === 2) total += rolls.reduce((sum, pins) => sum + pins, 0);
       else if (first === 10) {
         if (next.length < 2) return null;
         total += 10 + next[0] + next[1];
@@ -67,3 +67,4 @@
     });
   }
 }
+

@@ -2,27 +2,62 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#092624">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#eceeed">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>SWING | Controller</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230a2725%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%276%27 fill=%27%23d9f55c%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
     {"imports":{"peerjs":"https://esm.sh/peerjs@1.5.5?bundle"}}
   </script>
 </head>
-<body class="remote">
-  <main class="remote-shell">
-    <header class="top"><span class="wordmark">SWING<span>.</span></span><span id="remote-room" class="top-label">CONTROLLER</span></header>
-    <section class="remote-content">
-      <div id="remote-status" class="status" role="status" data-state="waiting">Opening connection…</div>
-      <h1>Motion controller</h1>
-      <p id="motion-status" role="status">Enable motion to start bowling.</p>
-      <button id="enable-motion" class="outline">Enable motion</button>
-      <button id="reconnect" class="outline" hidden>Reconnect</button>
-      <button id="a-button" class="a-button" aria-label="Hold A, swing, and release to bowl" disabled>A</button>
-      <p class="remote-instructions">Keep a firm grip on your phone.<br>Hold A, swing underhand, then release A.</p>
-    </section>
+<body class="sw-remote" data-conn="connecting">
+  <main class="rm-shell">
+    <header class="rm-head">
+      <div class="rm-badge" aria-hidden="true"></div>
+      <div class="rm-who">
+        <strong id="rm-name">P?</strong>
+        <span id="rm-color">Joining…</span>
+      </div>
+      <ol class="rm-leds" id="rm-leds" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
+    </header>
+    <p id="rm-status" class="rm-status" data-state="waiting" role="status">Connecting…</p>
+
+    <div class="rm-body">
+      <div class="rm-dpad" id="dpad" role="group" aria-label="D-pad">
+        <i class="up"></i><i class="left"></i><i class="right"></i><i class="down"></i><b></b>
+      </div>
+      <button class="rm-btn rm-a" data-btn="A" aria-label="A button">A</button>
+      <div class="rm-mid">
+        <button class="rm-btn rm-small" data-btn="minus" aria-label="Minus">&minus;</button>
+        <button class="rm-btn rm-small rm-home" data-btn="home" aria-label="Home"><span></span></button>
+        <button class="rm-btn rm-small" data-btn="plus" aria-label="Plus">+</button>
+      </div>
+      <button class="rm-btn rm-b" data-btn="B" aria-label="B button">B</button>
+    </div>
+    <button id="rm-motion" class="rm-motion" hidden>Motion is off. Tap to enable.</button>
   </main>
+
+  <div id="rm-gate" class="rm-gate">
+    <div class="rm-gate-card">
+      <span class="rm-wordmark">SWING<span>.</span></span>
+      <h1>Your phone is the controller.</h1>
+      <p>Hold it upright. Tap start to turn on motion, sound and vibration.</p>
+      <button id="rm-start" class="rm-start">Tap to start</button>
+      <p id="rm-gate-note" class="rm-gate-note" role="status"></p>
+    </div>
+  </div>
+
+  <div id="rm-overlay" class="rm-overlay" hidden>
+    <div class="rm-gate-card">
+      <h2 id="rm-overlay-title">Disconnected</h2>
+      <p id="rm-overlay-text"></p>
+      <button id="rm-reconnect" class="rm-start">Reconnect</button>
+    </div>
+  </div>
+
+  <div class="rm-rotate" aria-hidden="true"><p>Hold your phone upright</p></div>
   <script type="module" src="./remote.js"></script>
 </body>
 </html>

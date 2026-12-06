@@ -3,63 +3,102 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f3eb">
+  <meta name="theme-color" content="#f4f1e8">
   <title>SWING | Console</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230a2725%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%276%27 fill=%27%23d9f55c%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","peerjs":"https://esm.sh/peerjs@1.5.5?bundle","qrcode":"https://esm.sh/qrcode@1.5.4?bundle"}}
   </script>
 </head>
-<body>
-  <main class="console">
-    <header class="top">
-      <button id="home" class="wordmark" aria-label="SWING home">SWING<span>.</span></button>
-      <span class="top-label">MOTION ARCADE</span>
-      <button id="fullscreen" class="outline">Fullscreen</button>
+<body class="sw-console" data-screen="lobby">
+  <div class="sw-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <div id="game-layer" class="sw-game-layer" hidden></div>
+
+  <main id="ui" class="sw-ui">
+    <header class="sw-bar">
+      <button id="logo" class="sw-wordmark" aria-label="SWING">SWING<span>.</span></button>
+      <div id="bar-players" class="sw-chips" aria-label="Players"></div>
+      <button id="sound-btn" class="sw-pill" aria-pressed="false">Sound</button>
+      <button id="fullscreen" class="sw-pill">Fullscreen</button>
     </header>
-    <div class="layout">
-      <section class="play-area" aria-label="Bowling">
-        <div class="section-label"><span id="section-title">Game library</span><span>01 / Bowling</span></div>
-        <div id="stage" class="stage">
-          <div id="scene" class="scene"></div>
-          <div id="cover" class="cover">
-            <div class="cover-content">
-              <span class="eyebrow">THE ALLEY</span>
-              <h1>Bowling</h1>
-              <p>Ten pins. One clean swing.</p>
-              <button id="start" class="primary">Play bowling <span aria-hidden="true">↗</span></button>
-            </div>
-          </div>
-          <div id="game-hud" class="game-hud" hidden>
-            <div id="callout" class="callout" role="status">Ready to bowl</div>
-            <div class="game-controls">
-              <button id="aim-left" class="outline" aria-label="Aim left">←</button>
-              <button id="throw" class="primary">Hold to bowl</button>
-              <button id="aim-right" class="outline" aria-label="Aim right">→</button>
-            </div>
-            <progress id="power" max="1" value="0" aria-label="Shot power"></progress>
-          </div>
-          <div id="results" class="results" hidden>
-            <div class="eyebrow">FINAL SCORE</div>
-            <div id="final-score" class="final-score"></div>
-            <button id="replay" class="primary">Play again</button>
-          </div>
+
+    <section id="screen-lobby" class="sw-screen sw-lobby">
+      <div class="sw-lobby-left">
+        <span class="sw-eyebrow">STEP 1 &middot; JOIN</span>
+        <h1>Scan to join<br>the room.</h1>
+        <p>Point your phone camera at the code. Up to four players, and every phone becomes a motion controller.</p>
+        <div class="sw-qr"><img id="qr-img" alt="Pairing QR code" hidden><span id="qr-text">Opening room…</span></div>
+        <div class="sw-room"><span>ROOM</span><a id="room-link" target="_blank" rel="noopener">&mdash;</a></div>
+        <div id="status" class="sw-status" role="status" data-state="waiting">Opening room…</div>
+        <button id="retry-room" class="sw-pill" hidden>Retry pairing</button>
+      </div>
+      <div class="sw-lobby-right">
+        <span class="sw-eyebrow">PLAYERS</span>
+        <ul id="slots" class="sw-slots"></ul>
+        <button id="lobby-go" class="sw-go" disabled><kbd>A</kbd><span id="lobby-go-text">Waiting for a player</span></button>
+        <p class="sw-hint">No phone? <kbd>Space</kbd> joins as P1 &middot; <kbd>Enter</kbd> joins as P2</p>
+      </div>
+    </section>
+
+    <section id="screen-library" class="sw-screen sw-library" hidden>
+      <div class="sw-lib-head">
+        <div>
+          <span class="sw-eyebrow">GAME LIBRARY</span>
+          <h2>Pick a game.</h2>
         </div>
-        <section id="scoreboard" class="scoreboard" aria-label="Bowling scoreboard" hidden></section>
-      </section>
-      <aside class="pairing">
-        <span class="eyebrow">CONTROLLER</span>
-        <h2>Connect<br>your phone.</h2>
-        <p>Scan with your camera to use your phone as a motion controller.</p>
-        <div class="qr-frame"><canvas id="qr" aria-label="Controller pairing QR code" role="img" hidden></canvas><span id="qr-placeholder">Opening room…</span></div>
-        <div class="room-line"><span>ROOM</span><a id="room-link" aria-label="Open controller link">—</a></div>
-        <div class="status" id="status" role="status" data-state="waiting">Opening room…</div>
-        <button id="retry-room" class="outline" hidden>Retry pairing</button>
-      </aside>
-    </div>
-    <footer><span>DESKTOP CONTROLS</span><span><kbd>←</kbd> <kbd>→</kbd> Aim</span><span><kbd>Space</kbd> Hold and release to bowl</span><span>Mouse works too</span></footer>
-    <noscript>Enable JavaScript to play SWING.</noscript>
+        <p id="lib-note" class="sw-note"></p>
+      </div>
+      <div id="tiles" class="sw-tiles" role="listbox" aria-label="Games"></div>
+      <footer class="sw-lib-foot">
+        <div class="sw-join-mini">
+          <img id="qr-mini" alt="" hidden>
+          <span>Add a player<br><b id="room-mini">&mdash;</b></span>
+        </div>
+        <div class="sw-legend">
+          <span><kbd>D-pad</kbd> Move</span>
+          <span><kbd>A</kbd> Start</span>
+          <span><kbd>B</kbd> Lobby</span>
+        </div>
+      </footer>
+    </section>
+
+    <section id="screen-howto" class="sw-screen sw-howto" hidden>
+      <div class="sw-howto-card">
+        <span class="sw-eyebrow">GET READY</span>
+        <h2 id="howto-title"></h2>
+        <ol id="howto-lines" class="sw-howto-lines"></ol>
+        <div id="howto-players" class="sw-chips"></div>
+      </div>
+      <div class="sw-count" aria-live="assertive">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle id="count-ring" class="ring" cx="50" cy="50" r="44"/></svg>
+        <span id="count-num">3</span>
+      </div>
+    </section>
+
+    <section id="screen-results" class="sw-screen sw-results" hidden>
+      <div id="confetti" class="sw-confetti" aria-hidden="true"></div>
+      <div class="sw-results-card">
+        <span class="sw-eyebrow">RESULTS &middot; <span id="results-game"></span></span>
+        <h2 id="winner-line"></h2>
+        <ol id="score-rows" class="sw-score-rows"></ol>
+        <div class="sw-next"><kbd>A</kbd> Back to the library <span id="auto-return"></span></div>
+      </div>
+    </section>
   </main>
+
+  <div id="pause" class="sw-pause" hidden>
+    <div class="sw-pause-card">
+      <span class="sw-eyebrow">PAUSED</span>
+      <h2>Take a breather.</h2>
+      <p><kbd>A</kbd> Resume &nbsp;&middot;&nbsp; <kbd>Home</kbd> Quit to the library</p>
+    </div>
+  </div>
+
+  <button id="sound-gate" class="sw-sound-gate" hidden>Click or press any key to turn on sound</button>
+  <div id="toasts" class="sw-toasts" aria-live="polite"></div>
+  <noscript>Enable JavaScript to play SWING.</noscript>
   <script type="module" src="./console.js"></script>
 </body>
 </html>

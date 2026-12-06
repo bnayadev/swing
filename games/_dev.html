@@ -1,0 +1,42 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SWING | Games test bench</title>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}
+  </script>
+  <style>
+    :root { font: 15px system-ui,sans-serif; color:#f3f8ee; background:#132c34; color-scheme:dark; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100dvh; display:grid; grid-template-rows:auto 1fr auto; }
+    header, footer { padding:12px clamp(12px,3vw,34px); display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; }
+    header strong { font-size:20px; letter-spacing:-.05em; margin-right:auto; }
+    header span { color:#d7fa77; }
+    button, select { font:inherit; padding:6px 10px; border:1px solid #6e8890; border-radius:7px; color:inherit; background:#24434c; }
+    button { background:#d7fa77; color:#132c34; cursor:pointer; font-weight:800; }
+    label { display:inline-flex; gap:5px; align-items:center; }
+    #root { position:relative; min-height:320px; height:calc(100dvh - 158px); }
+    #root:fullscreen { height:100%; width:100%; }
+    footer { font-size:13px; }
+    #keys { display:flex; flex-wrap:wrap; gap:6px 16px; }
+    #result { width:100%; overflow-wrap:anywhere; min-height:1.3em; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>SWING<span>.</span> Games test bench</strong>
+    <label>Game <select id="game"></select></label>
+    <label>Players <select id="count"></select></label>
+    <button id="start" type="button">Start / restart</button>
+    <button id="fullscreen" type="button">Fullscreen</button>
+  </header>
+  <main id="root" aria-label="Game display"></main>
+  <footer>
+    <div id="keys"></div>
+    <output id="result" role="status"></output>
+  </footer>
+  <script type="module" src="./_dev.js"></script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+﻿import { THREE, box, clamp, contestants, figure, mix, power, sphere, stage } from './_stage.js';
+
+const howTo = ['Watch the ball and swing as it reaches the return circle.', 'Swing a little early to hit left, or a little late to hit right.', 'First to three points wins.'];
+
+export default {
+  id: 'tennis', title: 'Tennis', minPlayers: 1, maxPlayers: 2, howTo,
+  create(ctx) {
+    const roster = contestants(ctx.players);
+    const game = stage(ctx, { roster, sky: '#a9dfef', target: [0, .2, 0], camera: [8.8, 8.7, 12.8] });
+    const { scene } = game;
+    box(scene, '#91ca8f', [75, .3, 75], [0, -.22, 0]);
+    box(scene, '#287f9b', [8.5, .09, 13], [0, -.042, 0]);
+    for (const x of [-3.7, 3.7]) box(scene, '#fff8d1', [.055, .01, 12], [x, .012, 0]);
+    for (const z of [-6, -3, 3, 6]) box(scene, '#fff8d1', [7.4, .01, .055], [0, .012, z]);
+    box(scene, '#fff8d1', [.06, .01, 6], [0, .012, 0]);
+    for (const x of [-4, 4]) box(scene, '#193b56', [.11, 1.25, .12], [x, .62, 0]);
+    const net = box(scene, '#c2ebed', [8, .93, .035], [0, .53, 0]);
+    net.material.transparent = true;
+    net.material.opacity = .59;
+    box(scene, '#fff8d1', [8, .07, .08], [0, 1.01, 0]);
+    for (let i = -18; i <= 18; i++) box(scene, '#e1f6f3', [.022, .9, .045], [i * .22, .54, 0]);
+    const z = [5.15, -5.15];
+    const figures = roster.map((player, i) => {
+      const character = figure(scene, player.color, 0, z[i]);
+      character.group.rotation.y = i ? 0 : Math.PI;
+      const racket = new THREE.Mesh(new THREE.TorusGeometry(.27, .048, 9, 26), new THREE.MeshStandardMaterial({ color: '#f8f486' }));
+      racket.position.set(0, -.58, 0);
+      character.arm.add(racket);
+      box(character.arm, '#233e54', [.09, .29, .09], [0, -.4, 0]);
+      return character;
+    });
+    const ball = sphere(scene, '#edfa59', .17, [0, 1.15, 0]);
+    const zone = new THREE.Mesh(new THREE.RingGeometry(.52, .62, 36), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: '#fff89a' }));
+    zone.rotation.x = -Math.PI / 2;
+    scene.add(zone);
+    const scores = [0, 0];
+    const swingTime = [0, 0];
+    let receiver = 0, targetX = 0, age = 0, duration = 1.3, arc = 1.7, cpuTiming = 0, cpuMiss = false;
+    let rally = 0, phase = 'pause', pause = .9, from = new THREE.Vector3(0, 1.15, z[1]);
+    let missedEarly = false;
+    let previousBall = new THREE.Vector3(0, 1.15, z[1]);
+    const windowSize = .23;
+
+    function rows() {
+      roster.forEach((_, i) => game.row(i, scores[i], 'First to 3', i === receiver && phase === 'rally'));
+    }
+    function send(to, x, speed, start) {
+      receiver = to;
+      targetX = x;
+      from = start.clone();
+      previousBall.copy(start);
+      age = 0;
+      missedEarly = false;
+      duration = clamp(1.42 - speed * .42 - rally * .018, .78, 1.48);
+      arc = 1.55 + (1 - speed) * .4;
+      cpuTiming = duration + (Math.random() - .5) * .27;
+      cpuMiss = Math.random() < .15 + Math.min(.33, rally * .045 + Math.abs(x) * .04);
+      phase = 'rally';
+      rows();
+    }
+
+    function point(winner) {
+      scores[winner]++;
+      receiver = ctx.players.length === 1 ? 0 : 1 - winner;
+      phase = 'pause';
+      pause = 1.25;
+      game.say(roster[winner].name + ' scores', scores[winner] === 3 ? 'Match point won' : 'Next serve coming up');
+      game.cue('cheer', roster[winner], 55);
+      game.impact(ball.position, roster[winner].color, true, 'POINT!');
+      rows();
+    }
+
+    function swing(index, strength) {
+      if (phase !== 'rally' || index !== receiver || swingTime[index] > 0) return;
+      swingTime[index] = .29;
+      game.cue('swing');
+      const error = age - duration;
+      if (Math.abs(error) > windowSize) {
+        missedEarly = error < 0;
+        return;
+      }
+      const side = clamp(error / windowSize, -1, 1);
+      const x = side * 2.8;
+      rally++;
+      const clean = Math.abs(error) < .08 && strength > .65;
+      game.cue('hit', roster[index], clean ? 65 : 35);
+      game.impact(ball.position, roster[index].color, clean, clean ? 'CLEAN HIT!' : '');
+      send(1 - index, x, strength, ball.position);
+    }
+
+    game.on('swing', (event) => {
+      const index = ctx.players.findIndex((player) => player.id === event.playerId);
+      if (index >= 0) swing(index, power(event));
+    });
+    game.say('Get ready', 'Swing as the ball reaches your side');
+    rows();
+    return {
+      update(dt) {
+        dt = clamp(dt, 0, .05);
+        if (phase === 'pause' && (pause -= dt) <= 0) {
+          if (scores.includes(3)) {
+            phase = 'done';
+            game.finish(scores);
+            return;
+          }
+          rally = 0;
+          game.cue('countdown');
+          send(receiver, 0, 0, new THREE.Vector3(0, 1.18, z[1 - receiver]));
+        }
+        if (phase === 'rally') {
+          age += dt * game.speed();
+          const t = clamp(age / duration, 0, 1.21);
+          const landing = .78 + .42 * Math.sin(t * Math.PI) ** 2;
+          ball.position.set(mix(from.x, targetX, t), mix(from.y, landing, Math.min(1, t)) + arc * Math.max(0, Math.sin(t * Math.PI)), mix(from.z, z[receiver], t));
+          previousBall.copy(ball.position);
+          const hot = Math.abs(age - duration) <= windowSize;
+          zone.position.set(targetX, .03, z[receiver]);
+          zone.material.color.set(hot ? '#f7ff54' : '#f9f6d4');
+          zone.scale.setScalar(hot ? 1.24 : 1);
+          const isCpu = receiver >= ctx.players.length;
+          game.say(hot && !isCpu ? roster[receiver].name + ' · SWING NOW' :
+            missedEarly ? 'Too early · Wait for the circle' : roster[receiver].name + ' to return',
+            'Early sends left · Late sends right');
+          if (isCpu && !cpuMiss && age >= cpuTiming) swing(receiver, .42 + Math.random() * .35);
+          else if (age > duration + windowSize) point(1 - receiver);
+        }
+        zone.visible = phase === 'rally';
+        figures.forEach((character, i) => {
+          const target = i === receiver ? targetX : 0;
+          character.group.position.x = mix(character.group.position.x, target, 1 - Math.exp(-dt * 6));
+          swingTime[i] = Math.max(0, swingTime[i] - dt);
+          character.arm.rotation.x = swingTime[i] ? -Math.sin(swingTime[i] / .29 * Math.PI) * 2.4 : -.38;
+        });
+        game.camera([8.8 + previousBall.x * .3, 8.7, 12.8], [previousBall.x * .2, .2, 0]);
+        game.draw(dt);
+      },
+      destroy: game.destroy,
+    };
+  },
+};
