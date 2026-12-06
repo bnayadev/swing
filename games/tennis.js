@@ -14,7 +14,7 @@ export default {
   id: 'tennis', title: 'Tennis', minPlayers: 1, maxPlayers: 2, howTo,
   create(ctx) {
     const roster = contestants(ctx.players);
-    const game = stage(ctx, { roster, sky: '#a9dfef', target: [0, .2, 0], camera: [8.8, 8.7, 12.8] });
+    const game = stage(ctx, { roster, sky: '#a9dfef', target: [0, .65, -.4], camera: [3.55, 5.65, 10.15], statusSide: 'right' });
     const { scene } = game;
     const twist = twistInput(game);
     box(scene, '#91ca8f', [75, .3, 75], [0, -.22, 0]);
@@ -27,9 +27,10 @@ export default {
     net.material.opacity = .59;
     box(scene, '#fff8d1', [8, .07, .08], [0, 1.01, 0]);
     for (let i = -18; i <= 18; i++) box(scene, '#e1f6f3', [.022, .9, .045], [i * .22, .54, 0]);
-    const z = [5.15, -5.15];
+    const z = [4.85, -4.85];
     const figures = roster.map((player, i) => {
       const character = figure(scene, player.color, 0, z[i]);
+      character.group.scale.setScalar(1.1);
       character.group.rotation.y = i ? 0 : Math.PI;
       const racket = new THREE.Mesh(new THREE.TorusGeometry(.27, .048, 9, 26), new THREE.MeshStandardMaterial({ color: '#f8f486' }));
       racket.position.set(0, -.58, 0);
@@ -160,7 +161,7 @@ export default {
         }
         zone.visible = phase === 'rally';
         figures.forEach((character, i) => {
-          const target = i === receiver ? targetX : 0;
+          const target = i === receiver ? targetX + (i ? -.58 : .58) : 0;
           character.group.position.x = mix(character.group.position.x, target, 1 - Math.exp(-dt * 6));
           character.group.position.z = mix(character.group.position.z, phase === 'rally' && i === receiver ? targetZ : z[i], 1 - Math.exp(-dt * 5));
           swingTime[i] = Math.max(0, swingTime[i] - dt);
@@ -171,7 +172,8 @@ export default {
             pose(character, 1 - swingTime[i] / .43);
           }
         });
-        game.camera([8.8 + previousBall.x * .3, 8.7, 12.8], [previousBall.x * .2, .2, 0]);
+        game.camera([3.55 + previousBall.x * .29, 5.65, 10.15],
+          [previousBall.x * .33, .65, -.4 + Math.max(0, previousBall.z) * .12]);
         game.draw(dt);
       },
       destroy: game.destroy,

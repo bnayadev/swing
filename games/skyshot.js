@@ -24,7 +24,7 @@ const howTo = [
   'Score the most in 60 seconds.',
 ];
 const css = `
-  .sky-reticle { position:absolute; left:50%; top:50%; display:grid; justify-items:center;
+  .sky-reticle { position:absolute; z-index:10; left:50%; top:50%; display:grid; justify-items:center;
     transform:translate(-50%,-50%); color:var(--team); pointer-events:none; }
   .sky-ring { width:30px; height:30px; border:3px solid currentColor; border-radius:50%; position:relative;
     box-shadow:0 0 0 1px white, inset 0 0 0 1px white; transform:scale(var(--kick,1));
@@ -79,8 +79,9 @@ function model(parent, type, gold) {
 export default {
   id: 'skyshot', title: 'Sky Shot', minPlayers: 1, maxPlayers: 4, howTo,
   create(ctx) {
-    const game = stage(ctx, { sky: '#87daf2', target: [0, 0, 0], camera: [0, 0, cameraDistance] });
+    const game = stage(ctx, { sky: '#87daf2', target: [0, 0, 0], camera: [0, 0, cameraDistance], replayHeight: .15 });
     const { hud, scene } = game;
+    const scoreboard = hud.querySelector('.top-area');
     scene.background = skyTexture();
     const style = document.createElement('style');
     style.textContent = css;
@@ -106,6 +107,7 @@ export default {
     }));
     game.watch(...[...players.values()].map((player) => player.character.group));
     const spectators = crowd(scene, { y: -5.4, z: -4.3, width: 22 });
+    spectators.scale.set(.74, .51, .62);
     const scenery = new THREE.Group();
     scene.add(scenery);
     for (const [x, y, scale] of [[-.88, .43, 1.25], [-.48, -.45, .8], [.16, .37, .68], [.72, -.58, 1.2], [1.05, .13, .9]]) {
@@ -114,7 +116,11 @@ export default {
       cloud.scale.setScalar(scale);
       scenery.add(cloud);
       for (const [ox, oy, r] of [[-.68, -.06, .57], [-.17, .22, .72], [.44, .08, .62], [.94, -.13, .42]]) {
-        sphere(cloud, '#f8fded', r, [ox, oy, 0]);
+        const puff = sphere(cloud, '#f8fded', r, [ox, oy, 0]);
+        puff.renderOrder = -2;
+        puff.material.depthWrite = false;
+        puff.castShadow = false;
+        puff.receiveShadow = false;
       }
     }
     const poolRoot = new THREE.Group();
@@ -123,6 +129,7 @@ export default {
     const templates = targetTypes.map((type) => [model(poolRoot, type, false), model(poolRoot, type, true)]);
     const active = [];
     let aspect = 1.5, visibleHeight = worldHeight, marginX = .026, marginY = .036, bottomMargin = .055;
+    let viewportWidth = 0, viewportHeight = 0, scoreEdge = 0;
     let elapsed = 0, wave = 1, nextSpawn = .1, spawned = 0, lastSecond = 60, done = false;
 
     function world(x, y) {
@@ -268,12 +275,15 @@ export default {
         }
         dt = Math.min(dt, .05);
         const w = ctx.root.clientWidth, h = ctx.root.clientHeight;
-        if (w && h) {
+        if (w && h && (w !== viewportWidth || h !== viewportHeight)) {
+          viewportWidth = w;
+          viewportHeight = h;
           aspect = w / h;
           visibleHeight = worldHeight * Math.max(1, 1.3 / aspect);
           marginX = clamp(22 / w, .026, .25);
           marginY = clamp(22 / h, .036, .25);
           bottomMargin = clamp(48 / h, .055, .3);
+          scoreEdge = (scoreboard.getBoundingClientRect().bottom - hud.getBoundingClientRect().top) / h;
         }
         const nextWave = 1 + Math.floor(elapsed / waveTime);
         if (nextWave !== wave) {
@@ -294,7 +304,8 @@ export default {
           const step = dt * game.speed();
           target.age += step;
           target.x += target.direction * target.type.speed * (.16 + wave * .039) * step;
-          target.y = target.baseY + Math.sin(target.age * 3.6 + target.lane) * .036;
+          target.y = Math.max(scoreEdge + target.type.height + .012,
+            target.baseY + Math.sin(target.age * 3.6 + target.lane) * .036);
           if (target.x < -.09 || target.x > 1.09) removeTarget(i);
           else placeTarget(target);
         }
@@ -333,9 +344,9 @@ export default {
         scenery.children.forEach((cloud, i) => {
           const position = cloud.userData;
           cloud.position.set((position.x + i * .025) * worldHeight * aspect * .59 - elapsed * .033,
-            position.y * worldHeight * 1.16, -4 - i * .25);
+            position.y * worldHeight * 1.25, -8.5 - i * .45);
         });
-        spectators.position.y = -visibleHeight * .61;
+        spectators.position.y = -visibleHeight * .666;
         game.draw(dt);
       },
       destroy: game.destroy,

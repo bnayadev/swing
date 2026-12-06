@@ -20,7 +20,9 @@ export default {
   id: 'baseball', title: 'Baseball', minPlayers: 1, maxPlayers: 2, howTo,
   create(ctx) {
     const roster = contestants(ctx.players);
-    const game = stage(ctx, { roster, sky: '#b1dfec', target: [0, .5, -2.3], camera: [5.7, 5.7, 9.4] });
+    const plateView = [4.65, 7.85, 10.65];
+    const fieldFocus = [0, .65, -.65];
+    const game = stage(ctx, { roster, sky: '#b1dfec', target: fieldFocus, camera: plateView, statusSide: 'right' });
     const { scene } = game;
     box(scene, '#69b380', [80, .25, 80], [0, -.22, 0]);
     // The canvas diamond aligns with the four physical bases.
@@ -39,15 +41,22 @@ export default {
       const bat = mesh(new THREE.CylinderGeometry(.082, .04, .98, 15), '#efbc6b', .02, -.65, 0, object.arm);
       return { ...object, bat };
     });
-    const umpire = figure(scene, '#4e6278', .73, 4.25);
-    umpire.group.rotation.y = -.7;
+    const catcher = figure(scene, '#405b69', .3, 4.33);
+    catcher.group.rotation.y = Math.PI;
+    catcher.group.scale.set(.78, .59, .78);
+    catcher.arm.rotation.x = -1.1;
+    const mitt = sphere(catcher.arm, '#c18453', .23, [0, -.25, .16]);
+    mitt.scale.set(1, .9, .62);
+    const umpire = figure(scene, '#4e6278', 2.15, 4.96);
+    umpire.group.rotation.y = 2.74;
+    umpire.group.scale.setScalar(.9);
     box(umpire.head, '#344a62', [.56, .105, .38], [0, .23, .275]);
     const ball = sphere(scene, '#fffae7', .13, [0, 1.45, -1.8]);
     mesh(new THREE.TorusGeometry(.126, .008, 8, 25), '#e15e4b', 0, 0, 0, ball);
     const ring = new THREE.Mesh(new THREE.RingGeometry(.38, .47, 34), new THREE.MeshBasicMaterial({ color: '#fff589', side: THREE.DoubleSide }));
     ring.position.set(0, 1.16, 3.21);
     scene.add(ring);
-    game.watch(ball, umpire.group, ...people.map((player) => player.group));
+    game.watch(ball, catcher.group, umpire.group, ...people.map((player) => player.group));
 
     const scores = [0, 0], faced = [0, 0], selections = ['up', 'up'];
     let batter = 0, pitcher = 1, phase = 'ready', age = 0, pause = 0;
@@ -64,7 +73,7 @@ export default {
       pitcher = 1 - batter;
       people[pitcher].group.position.set(0, .08, -2.2);
       people[pitcher].group.rotation.y = 0;
-      people[batter].group.position.set(-.87, 0, 3.27);
+      people[batter].group.position.set(-1.03, 0, 3.08);
       people[batter].group.rotation.y = Math.PI / 2;
       people.forEach((person, i) => { person.bat.visible = i === batter; person.group.rotation.z = 0; });
       ball.position.set(.39, 1.37, -1.91);
@@ -230,8 +239,10 @@ export default {
         umpire.arm.rotation.x = -.3 - signal * .48;
         umpire.other.position.y = 1.08 + (officialCall === 'BALL!' ? .52 : .2) * signal;
         umpire.group.rotation.z = officialCall === 'OUT!' ? -.33 * signal : .12 * signal;
-        game.camera(phase === 'flight' ? [5.7, 7.55, 10.4] : [5.7, 5.7, 9.4],
-          [0, phase === 'flight' ? 1.2 : .5, phase === 'flight' ? -5.4 : -2.3]);
+        const receiving = phase === 'pitch' && ball.position.z > 2.3;
+        catcher.arm.rotation.x = mix(catcher.arm.rotation.x, receiving ? -1.72 : -1.1, 1 - Math.exp(-dt * 9));
+        game.camera(phase === 'flight' ? [5.5, 8.2, 10.9] : plateView,
+          phase === 'flight' ? [0, 1.2, -4.8] : fieldFocus);
         game.draw(dt);
       },
       destroy: game.destroy,

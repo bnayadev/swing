@@ -36,7 +36,8 @@ const css = `
   * { box-sizing:border-box; }
   .view, canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .overlay { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; align-items:center; padding:clamp(10px,3vw,38px); pointer-events:none; }
-  .top { width:min(100%, 840px); display:flex; flex-direction:column; gap:6px; }
+  .top-area { position:relative; width:min(100%, 840px); }
+  .top { display:flex; flex-direction:column; gap:6px; }
   .top[data-many] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .row { --team:#266a80; display:grid; grid-template-columns:minmax(60px,1fr) 2fr auto; gap:10px; align-items:center; padding:7px 12px; border-radius:12px; background:#fffef2; border-inline-start:6px solid var(--team); box-shadow:0 3px 0 #21405228; font-weight:800; font-size:clamp(12px,1.6vw,18px); }
   .row[data-active=true] { background:#fdffc7; }
@@ -45,15 +46,29 @@ const css = `
   .value { min-width:2ch; text-align:right; }
   progress { display:block; width:100%; height:12px; accent-color:var(--team); }
   .bottom { text-align:center; display:grid; justify-items:center; gap:5px; max-width:100%; }
+  .overlay[data-status-side="left"] .bottom { align-self:flex-start; justify-items:start; text-align:left; }
+  .overlay[data-status-side="right"] .bottom { align-self:flex-end; justify-items:end; text-align:right; }
   .message { color:#fffef2; background:#17343c; border-radius:13px; padding:8px 14px; font-weight:850; font-size:clamp(13px,2.2vw,24px); }
   .hint { color:#17343c; background:#fffef2; border-radius:10px; padding:5px 11px; font-size:clamp(11px,1.4vw,15px); font-weight:700; }
-  .moment { position:absolute; inset:39% 0 auto; text-align:center; font-size:clamp(44px,11vw,170px); line-height:.9; font-weight:1000; font-style:italic; letter-spacing:-.065em; color:#feff92; -webkit-text-stroke:2px #17343c; text-shadow:0 6px #17343c; }
+  .moment { position:absolute; top:calc(100% + 7px); left:50%; translate:-50% 0; z-index:2;
+    max-width:100%; padding:4px 11px 5px; border-radius:9px; text-align:center; white-space:nowrap;
+    font-size:clamp(17px,3.1vw,36px); line-height:1; font-weight:950; letter-spacing:-.03em;
+    color:#feff92; background:#17343c; }
+  .moment[data-compact] { font-size:clamp(15px,2.4vw,28px); }
   .moment:empty, .hint:empty { display:none; }
-  .replay-label { position:absolute; bottom:clamp(10px,3vw,38px); left:clamp(10px,3vw,38px);
-    padding:5px 9px; border-radius:0 7px 0 0; background:#17343c; color:#fffef2;
-    font-size:11px; font-weight:850; letter-spacing:.08em; }
-  .moment.pop { animation:pop .32s cubic-bezier(.15,.85,.25,1.25); }
-  @keyframes pop { from { transform:scale(.55) rotate(-5deg); opacity:.2; } to { transform:scale(1); opacity:1; } }
+  .replay-frame { position:absolute; bottom:clamp(10px,3vw,38px); left:clamp(10px,3vw,38px);
+    overflow:hidden; border-radius:8px; box-shadow:0 0 0 2px #fffef2, 0 4px 12px #17343c59; }
+  .overlay[data-status-side="left"] .replay-frame { left:auto; right:clamp(10px,3vw,38px); }
+  .overlay[data-status-side] .bottom { z-index:1; }
+  .replay-label { position:absolute; bottom:0; left:0; z-index:1; padding:4px 7px;
+    border-radius:0 6px 0 0; background:#17343c; color:#fffef2;
+    font-size:10px; font-weight:850; letter-spacing:.06em; }
+  .moment.pop { animation:pop var(--moment-duration) both; }
+  @keyframes pop {
+    0% { transform:scale(.75); opacity:0; }
+    22%, 70% { transform:scale(1); opacity:1; }
+    100% { transform:translateY(-4px) scale(.96); opacity:0; }
+  }
   @media(prefers-reduced-motion:reduce) { .moment.pop { animation:none; } }
 `;
 
@@ -143,16 +158,22 @@ export function crowd(parent, { x = 0, y = 0, z = -9, width = 15, rotation = 0 }
   return stand;
 }
 
-export function stage(ctx, { sky, target, camera: initialCamera, roster = ctx.players }) {
+export function stage(ctx, { sky, target, camera: initialCamera, roster = ctx.players,
+  compactCallouts = false, replayHeight = .3, statusSide }) {
   const host = document.createElement('div');
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.innerHTML = '<style>' + css + '</style><div class="view"></div><div class="overlay"><div class="top"></div><div class="moment" aria-hidden="true"></div><div class="bottom"><div class="message" role="status"></div><div class="hint"></div></div><div class="replay-label" hidden>½ SPEED REPLAY</div></div>';
+  shadow.innerHTML = '<style>' + css + '</style><div class="view"></div><div class="overlay"><div class="top-area"><div class="top"></div><div class="moment" aria-hidden="true"></div></div><div class="bottom"><div class="message" role="status"></div><div class="hint"></div></div><div class="replay-frame" hidden aria-hidden="true"><span class="replay-label">½ SPEED REPLAY</span></div></div>';
   const find = (selector) => shadow.querySelector(selector);
   const view = find('.view');
+  const overlay = find('.overlay');
+  if (statusSide) overlay.dataset.statusSide = statusSide;
   const message = find('.message');
   const hint = find('.hint');
   const headline = find('.moment');
-  const replayLabel = find('.replay-label');
+  const replayFrame = find('.replay-frame');
+  const momentDuration = compactCallouts ? .56 : .78;
+  headline.toggleAttribute('data-compact', compactCallouts);
+  headline.style.setProperty('--moment-duration', momentDuration + 's');
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   view.append(renderer.domElement);
   ctx.root.append(host);
@@ -191,11 +212,12 @@ export function stage(ctx, { sky, target, camera: initialCamera, roster = ctx.pl
     find('.top').append(row);
     return row;
   });
-  if (roster.length > 2) find('.top').dataset.many = '';
+  if (roster.length > 1) find('.top').dataset.many = '';
   let width = 0, height = 0, shake = 0, slow = 0, popTime = 0, dead = false, ended = false;
   const watched = new Set();
   const history = [];
   const replayCamera = camera.clone();
+  let replayRenderer, replayUnavailable = false, replayWidth = 0, replayTall = 0;
   let captureTimer = 0, replayDelay = 0, clip = [], playback = 0;
 
   function snapshot(object) {
@@ -209,7 +231,7 @@ export function stage(ctx, { sky, target, camera: initialCamera, roster = ctx.pl
   }
   function renderReplay(dt) {
     if (reduced.matches || width < 260) {
-      replayLabel.hidden = true;
+      replayFrame.hidden = true;
       return;
     }
     captureTimer += dt;
@@ -228,11 +250,22 @@ export function stage(ctx, { sky, target, camera: initialCamera, roster = ctx.pl
     const frame = clip[Math.floor(cursor)];
     if (!frame) {
       clip = [];
-      replayLabel.hidden = true;
+      replayFrame.hidden = true;
       return;
     }
     const next = clip[Math.floor(cursor) + 1] || frame;
     const fraction = cursor % 1;
+    if (!replayRenderer && !replayUnavailable) {
+      try {
+        replayRenderer = new THREE.WebGLRenderer({ antialias: true });
+        replayRenderer.setPixelRatio(renderer.getPixelRatio());
+        replayRenderer.toneMapping = renderer.toneMapping;
+        replayFrame.prepend(replayRenderer.domElement);
+      } catch {
+        replayUnavailable = true;
+      }
+    }
+    if (!replayRenderer) return;
     const cached = new Map();
     for (const object of new Set([...watched, ...frame.poses.keys()])) {
       cached.set(object, { pose: snapshot(object), parent: object.parent });
@@ -247,24 +280,29 @@ export function stage(ctx, { sky, target, camera: initialCamera, roster = ctx.pl
         object.scale.lerp(later.scale, fraction);
       }
     }
-    const size = Math.floor(Math.min(width * .27, height * .55));
-    const inset = Math.floor(Math.max(10, Math.min(width * .03, 38)));
+    const size = Math.floor(Math.min(width * .27, height * replayHeight / .62));
     const tall = Math.floor(size * .62);
+    if (size !== replayWidth || tall !== replayTall) {
+      replayWidth = size;
+      replayTall = tall;
+      replayRenderer.setSize(size, tall, false);
+      replayFrame.style.width = size + 'px';
+      replayFrame.style.height = tall + 'px';
+    }
     replayCamera.aspect = size / tall;
+    replayCamera.zoom = 1.13;
     replayCamera.updateProjectionMatrix();
     replayCamera.position.copy(frame.eye).lerp(next.eye, fraction);
     replayCamera.lookAt(frame.focus.clone().lerp(next.focus, fraction));
-    renderer.setViewport(inset, inset, size, tall);
-    renderer.setScissor(inset, inset, size, tall);
-    renderer.setScissorTest(true);
-    renderer.render(scene, replayCamera);
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, width, height);
-    for (const [object, saved] of cached) {
-      apply(object, saved.pose);
-      if (!saved.parent) object.removeFromParent();
+    try {
+      replayRenderer.render(scene, replayCamera);
+      replayFrame.hidden = false;
+    } finally {
+      for (const [object, saved] of cached) {
+        apply(object, saved.pose);
+        if (!saved.parent) object.removeFromParent();
+      }
     }
-    replayLabel.hidden = false;
   }
 
   function removeParticle(index) {
@@ -276,7 +314,7 @@ export function stage(ctx, { sky, target, camera: initialCamera, roster = ctx.pl
 
   return {
     scene,
-    hud: find('.overlay'),
+    hud: overlay,
     watch(...roots) {
       const objects = [];
       for (const root of roots) root.traverse((object) => {
@@ -333,7 +371,7 @@ export function stage(ctx, { sky, target, camera: initialCamera, roster = ctx.pl
         headline.classList.remove('pop');
         void headline.offsetWidth;
         headline.classList.add('pop');
-        popTime = 1;
+        popTime = momentDuration;
       }
     },
     camera(eyeTarget, lookTarget = target) {
@@ -413,6 +451,8 @@ export function stage(ctx, { sky, target, camera: initialCamera, roster = ctx.pl
       for (const texture of textures) texture.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
+      replayRenderer?.dispose();
+      replayRenderer?.forceContextLoss();
       host.remove();
     },
   };

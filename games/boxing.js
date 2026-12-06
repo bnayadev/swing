@@ -14,7 +14,7 @@ export default {
   id: 'boxing', title: 'Boxing', minPlayers: 1, maxPlayers: 2, howTo,
   create(ctx) {
     const roster = contestants(ctx.players);
-    const game = stage(ctx, { roster, sky: '#b6daee', target: [0, 1.1, 0], camera: [5.4, 4.2, 7.1] });
+    const game = stage(ctx, { roster, sky: '#b6daee', target: [0, 1.1, 0], camera: [5.4, 4.2, 7.1], compactCallouts: true });
     const { scene } = game;
     box(scene, '#80b9c7', [68, .3, 68], [0, -.65, 0]);
     box(scene, '#1f5776', [7.2, .45, 6.5], [0, -.23, 0]);
@@ -24,6 +24,12 @@ export default {
       const strand = mesh(new THREE.CylinderGeometry(.037, .037, length, 10), color, x, y, z, scene);
       if (alongZ) strand.rotation.x = Math.PI / 2;
       else strand.rotation.z = Math.PI / 2;
+      if (z > 0 || x > 0) {
+        strand.material.transparent = true;
+        strand.material.opacity = .32;
+        strand.material.depthWrite = false;
+        strand.castShadow = false;
+      }
     }
     for (const x of [-3.35, 3.35]) for (const z of [-3, 3]) {
       const post = mesh(new THREE.CapsuleGeometry(.12, 1.23, 5, 14), '#d86955', x, .715, z, scene);

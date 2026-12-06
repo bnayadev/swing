@@ -9,7 +9,7 @@ export default {
   id: 'bowling', title: 'Bowling', minPlayers: 1, maxPlayers: 4, howTo,
   create(ctx) {
     const { players } = ctx;
-    const game = stage(ctx, { sky: '#96d9dd', target: [0, .35, -5.5], camera: [0, 2.8, 4.7] });
+    const game = stage(ctx, { sky: '#96d9dd', target: [0, .35, -4.2], camera: [0, 2.75, 5.65], statusSide: 'left' });
     const { scene } = game;
     const twist = twistInput(game);
     const physics = new LanePhysics();
@@ -191,7 +191,7 @@ export default {
           pins[i].quaternion.copy(body.quaternion);
         });
         const follow = phase === 'aim' ? 0 : clamp(-physics.ball.position.z - 1, 0, 5);
-        game.camera([0, 2.8 + follow * .07, 4.7 - follow], [0, .35, -5.5 - follow * .5]);
+        game.camera([0, 2.75 + follow * .07, 5.65 - follow], [0, .35, -4.2 - follow * .6]);
         game.draw(dt);
       },
       destroy: game.destroy,
