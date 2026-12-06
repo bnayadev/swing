@@ -1,0 +1,28 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#092624">
+  <title>SWING | Controller</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {"imports":{"peerjs":"https://esm.sh/peerjs@1.5.5?bundle"}}
+  </script>
+</head>
+<body class="remote">
+  <main class="remote-shell">
+    <header class="top"><span class="wordmark">SWING<span>.</span></span><span id="remote-room" class="top-label">CONTROLLER</span></header>
+    <section class="remote-content">
+      <div id="remote-status" class="status" role="status" data-state="waiting">Opening connection…</div>
+      <h1>Motion controller</h1>
+      <p id="motion-status" role="status">Enable motion to start bowling.</p>
+      <button id="enable-motion" class="outline">Enable motion</button>
+      <button id="reconnect" class="outline" hidden>Reconnect</button>
+      <button id="a-button" class="a-button" aria-label="Hold A, swing, and release to bowl" disabled>A</button>
+      <p class="remote-instructions">Keep a firm grip on your phone.<br>Hold A, swing underhand, then release A.</p>
+    </section>
+  </main>
+  <script type="module" src="./remote.js"></script>
+</body>
+</html>

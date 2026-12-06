@@ -1,0 +1,65 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>SWING | Console</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","peerjs":"https://esm.sh/peerjs@1.5.5?bundle","qrcode":"https://esm.sh/qrcode@1.5.4?bundle"}}
+  </script>
+</head>
+<body>
+  <main class="console">
+    <header class="top">
+      <button id="home" class="wordmark" aria-label="SWING home">SWING<span>.</span></button>
+      <span class="top-label">MOTION ARCADE</span>
+      <button id="fullscreen" class="outline">Fullscreen</button>
+    </header>
+    <div class="layout">
+      <section class="play-area" aria-label="Bowling">
+        <div class="section-label"><span id="section-title">Game library</span><span>01 / Bowling</span></div>
+        <div id="stage" class="stage">
+          <div id="scene" class="scene"></div>
+          <div id="cover" class="cover">
+            <div class="cover-content">
+              <span class="eyebrow">THE ALLEY</span>
+              <h1>Bowling</h1>
+              <p>Ten pins. One clean swing.</p>
+              <button id="start" class="primary">Play bowling <span aria-hidden="true">↗</span></button>
+            </div>
+          </div>
+          <div id="game-hud" class="game-hud" hidden>
+            <div id="callout" class="callout" role="status">Ready to bowl</div>
+            <div class="game-controls">
+              <button id="aim-left" class="outline" aria-label="Aim left">←</button>
+              <button id="throw" class="primary">Hold to bowl</button>
+              <button id="aim-right" class="outline" aria-label="Aim right">→</button>
+            </div>
+            <progress id="power" max="1" value="0" aria-label="Shot power"></progress>
+          </div>
+          <div id="results" class="results" hidden>
+            <div class="eyebrow">FINAL SCORE</div>
+            <div id="final-score" class="final-score"></div>
+            <button id="replay" class="primary">Play again</button>
+          </div>
+        </div>
+        <section id="scoreboard" class="scoreboard" aria-label="Bowling scoreboard" hidden></section>
+      </section>
+      <aside class="pairing">
+        <span class="eyebrow">CONTROLLER</span>
+        <h2>Connect<br>your phone.</h2>
+        <p>Scan with your camera to use your phone as a motion controller.</p>
+        <div class="qr-frame"><canvas id="qr" aria-label="Controller pairing QR code" role="img" hidden></canvas><span id="qr-placeholder">Opening room…</span></div>
+        <div class="room-line"><span>ROOM</span><a id="room-link" aria-label="Open controller link">—</a></div>
+        <div class="status" id="status" role="status" data-state="waiting">Opening room…</div>
+        <button id="retry-room" class="outline" hidden>Retry pairing</button>
+      </aside>
+    </div>
+    <footer><span>DESKTOP CONTROLS</span><span><kbd>←</kbd> <kbd>→</kbd> Aim</span><span><kbd>Space</kbd> Hold and release to bowl</span><span>Mouse works too</span></footer>
+    <noscript>Enable JavaScript to play SWING.</noscript>
+  </main>
+  <script type="module" src="./console.js"></script>
+</body>
+</html>
