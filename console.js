@@ -126,10 +126,12 @@ room.on('status', (next) => {
   refreshStatus();
 });
 
+const groups = (code) => code.match(/.{1,5}/g).join(' ');
+
 room.on('room', ({ code, url, qr }) => {
-  $('room-link').textContent = code;
+  $('room-link').textContent = groups(code);
   $('room-link').href = url;
-  $('room-mini').textContent = code;
+  $('room-mini').textContent = groups(code);
   for (const id of ['qr-img', 'qr-mini']) {
     const img = $(id);
     if (!qr) continue;
@@ -156,6 +158,23 @@ room.on('reconnect', (record) => {
 room.on('leave', renderPlayers);
 
 $('retry-room').addEventListener('click', () => room.open());
+
+// Locking turns away phones the room hasn't met yet. Use it before recording or streaming the QR code.
+function syncLock() {
+  const on = room.locked;
+  $('lock-btn').textContent = on ? 'Room locked' : 'Lock room';
+  $('lock-btn').setAttribute('aria-pressed', String(on));
+  $('lock-btn').classList.toggle('on', on);
+}
+function toggleLock() {
+  room.setLocked(!room.locked);
+  syncLock();
+  toast(room.locked ? 'Room locked. New phones are turned away.' : 'Room unlocked. New phones can join.');
+}
+$('lock-btn').addEventListener('click', toggleLock);
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'KeyL' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) toggleLock();
+});
 $('lobby-go').addEventListener('click', () => goLibrary());
 
 // ---------- library ----------

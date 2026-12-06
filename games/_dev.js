@@ -1,4 +1,4 @@
-﻿import games from './index.js';
+import games from './index.js';
 
 const $ = (id) => document.getElementById(id);
 const root = $('root');
@@ -21,6 +21,27 @@ const skyBindings = [
   { left: 'KeyJ', right: 'KeyL', up: 'KeyI', down: 'KeyK', A: 'KeyP', text: 'IJKL aim · P shoot' },
   { left: 'Numpad4', right: 'Numpad6', up: 'Numpad8', down: 'Numpad5', A: 'Numpad0', text: 'Numpad 4 / 6 / 8 / 5 aim · Numpad 0 shoot' },
 ];
+const special = {
+  bowling: [
+    { hookLeft: 'ArrowUp', hookRight: 'ArrowDown', help: '← / → aim · Space bowl · ↑ / ↓ hook left / right' },
+    { hookLeft: 'KeyW', hookRight: 'KeyS', help: 'A / D aim · H bowl · W / S hook left / right' },
+    { hookLeft: 'KeyI', hookRight: 'KeyK', help: 'J / L aim · P bowl · I / K hook left / right' },
+    { hookLeft: 'Numpad8', hookRight: 'Numpad5', help: 'Numpad 4 / 6 aim · 0 bowl · 8 / 5 hook left / right' },
+  ],
+  tennis: [
+    { feint: 'KeyQ', soft: 'KeyE', rising: 'KeyR', spin: 'KeyT', help: 'Space return · Q fake · E drop · R lob · T spin' },
+    { feint: 'KeyJ', soft: 'KeyK', rising: 'KeyL', spin: 'KeyU', help: 'H return · J fake · K drop · L lob · U spin' },
+  ],
+  boxing: [
+    { feint: 'KeyQ', rising: 'KeyR', help: 'Space punch · X block · ← / → dodge · Q feint · R uppercut' },
+    { feint: 'KeyJ', rising: 'KeyL', help: 'H punch · G block · A / D dodge · J feint · L uppercut' },
+  ],
+  baseball: [
+    { help: 'Z tap to pitch / hold to fake · Arrows select pitch · Space bat' },
+    { help: 'F tap to pitch / hold to fake · WASD select pitch · H bat' },
+  ],
+};
+const swingButtons = new Set(['swing', 'feint', 'soft', 'rising', 'spin', 'hookLeft', 'hookRight']);
 const sounds = { click: 310, whoosh: 180, swing: 220, hit: 125, strike: 540, cheer: 480, countdown: 350, win: 660, fail: 105 };
 let audio;
 let paused = false;
@@ -65,7 +86,7 @@ function start() {
   state.players = names.slice(0, Number(count.value)).map((name, index) => ({ id: 'p' + (index + 1), name, color: colors[index] }));
   keys.replaceChildren(...state.players.map(({ name }, index) => {
     const label = document.createElement('span');
-    label.textContent = name + ' · ' + controls()[index].text;
+    label.textContent = name + ' · ' + (special[picker.value]?.[index]?.help || controls()[index].text);
     return label;
   }));
   try {
@@ -104,8 +125,9 @@ function chooseCounts() {
 
 function keyBinding(code) {
   for (let index = 0; index < state.players.length; index++) {
-    const mapping = controls()[index];
-    const name = Object.keys(mapping).find((key) => mapping[key] === code);
+    const mapping = controls()[index], moves = special[picker.value]?.[index] || {};
+    const find = (map) => Object.keys(map).find((key) => map[key] === code);
+    const name = find(moves) || find(mapping);
     if (name) return { name, playerId: state.players[index].id };
   }
   return null;
@@ -142,21 +164,26 @@ window.addEventListener('keydown', (event) => {
   if (event.repeat || state.held.has(event.code)) return;
   enableAudio();
   state.held.set(event.code, { ...binding, time: performance.now() });
-  if (binding.name !== 'swing') emit('button', { playerId: binding.playerId, button: binding.name, pressed: true });
+  if (!swingButtons.has(binding.name)) emit('button', { playerId: binding.playerId, button: binding.name, pressed: true });
 });
 window.addEventListener('keyup', (event) => {
   const held = state.held.get(event.code);
   if (!held) return;
   event.preventDefault();
   state.held.delete(event.code);
-  if (held.name === 'swing') {
-    const speed = Math.min(1, .76 + (performance.now() - held.time) / 1400);
-    emit('swing', { playerId: held.playerId, speed, direction: { x: 0, y: 0, z: -1 } });
+  if (swingButtons.has(held.name)) {
+    const speed = held.name === 'feint' ? .12 : held.name === 'soft' ? .31 :
+      Math.min(1, .76 + (performance.now() - held.time) / 1400);
+    const hook = held.name === 'hookLeft' ? -23 : held.name === 'hookRight' || held.name === 'spin' ? 23 : 0;
+    const motion = (gamma) => emit('motion', { playerId: held.playerId, alpha: 0, beta: 0, gamma, ax: 0, ay: 0, az: 0 });
+    if (hook) { motion(0); motion(hook); }
+    emit('swing', { playerId: held.playerId, speed, direction: { x: 0, y: held.name === 'rising' ? .9 : 0, z: -1 } });
+    if (hook) motion(0);
   } else emit('button', { playerId: held.playerId, button: held.name, pressed: false });
 });
 window.addEventListener('blur', () => {
   for (const held of state.held.values()) {
-    if (held.name !== 'swing') emit('button', { playerId: held.playerId, button: held.name, pressed: false });
+    if (!swingButtons.has(held.name)) emit('button', { playerId: held.playerId, button: held.name, pressed: false });
   }
   state.held.clear();
 });

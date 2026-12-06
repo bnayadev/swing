@@ -24,7 +24,9 @@ for (const map of KEYMAPS) {
   for (const button of GAME_BUTTONS) if (map[button]) KEY_LOOKUP.set(map[button], { index: map.index, button });
 }
 
-const num = (value, fallback = 0) => (Number.isFinite(value) ? value : fallback);
+// Anything a phone sends is untrusted: only real numbers count, and each is held to a sane range.
+const num = (value, min, max, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback);
+const axis = (value) => num(value, -1000, 1000);
 const unit = (x, y, z) => {
   const length = Math.hypot(x, y, z);
   return length > 0 ? { x: x / length, y: y / length, z: z / length } : { x: 0, y: 0, z: -1 };
@@ -60,19 +62,19 @@ export function createInput(room) {
         button(playerId, msg.button, msg.pressed);
         return;
       case 'swing': {
-        const d = msg.direction || {};
+        const d = msg.direction && typeof msg.direction === 'object' ? msg.direction : {};
         bus.emit('swing', {
           playerId,
-          speed: Math.min(1, Math.max(0, num(msg.speed))),
-          direction: unit(num(d.x), num(d.y), num(d.z)),
+          speed: num(msg.speed, 0, 1),
+          direction: unit(axis(d.x), axis(d.y), axis(d.z)),
         });
         return;
       }
       case 'motion':
         bus.emit('motion', {
           playerId,
-          alpha: num(msg.alpha), beta: num(msg.beta), gamma: num(msg.gamma),
-          ax: num(msg.ax), ay: num(msg.ay), az: num(msg.az),
+          alpha: num(msg.alpha, 0, 360), beta: num(msg.beta, -180, 180), gamma: num(msg.gamma, -90, 90),
+          ax: num(msg.ax, -200, 200), ay: num(msg.ay, -200, 200), az: num(msg.az, -200, 200),
         });
         return;
       default:

@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-zq/awY9citFAm032/j9Zz3ahOZDRhDtcZsJe8X9JnAA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f1e8">
   <title>SWING | Console</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230a2725%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%276%27 fill=%27%23d9f55c%27/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
-  <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","peerjs":"https://esm.sh/peerjs@1.5.5?bundle","qrcode":"https://esm.sh/qrcode@1.5.4?bundle"}}
-  </script>
+  <script type="importmap">{"imports":{"three":"./vendor/three-0.170.0.js","cannon-es":"./vendor/cannon-es-0.20.0.js","peerjs":"./vendor/peerjs-1.5.5.js","qrcode":"./vendor/qrcode-1.5.4.js"}}</script>
 </head>
 <body class="sw-console" data-screen="lobby">
   <div class="sw-bg" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -20,6 +20,7 @@
     <header class="sw-bar">
       <button id="logo" class="sw-wordmark" aria-label="SWING">SWING<span>.</span></button>
       <div id="bar-players" class="sw-chips" aria-label="Players"></div>
+      <button id="lock-btn" class="sw-pill" aria-pressed="false" title="Turn away new phones (L)">Lock room</button>
       <button id="sound-btn" class="sw-pill" aria-pressed="false">Sound</button>
       <button id="fullscreen" class="sw-pill">Fullscreen</button>
     </header>

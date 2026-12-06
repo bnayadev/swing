@@ -1,8 +1,9 @@
-﻿import { LanePhysics, pinMesh } from './_bowling-physics.js';
+import { LanePhysics, pinMesh } from './_bowling-physics.js';
 import { BowlingScore } from './_bowling-score.js';
-import { THREE, box, clamp, mesh, power, sphere, stage } from './_stage.js';
+import { THREE, box, clamp, crowd, figure, mesh, mix, pose, power, sphere, stage, twistInput } from './_stage.js';
+import { surface, woodTexture } from './_look.js';
 
-const howTo = ['Move left or right with the D-pad to aim.', 'Swing to roll. Tilt or swing across to curve the ball.', 'Play three frames each. Highest score wins.'];
+const howTo = ['Move left or right with the D-pad to aim.', 'Swing to roll.', 'Twist the phone through release to hook the ball.', 'Play three frames each. Highest score wins.'];
 
 export default {
   id: 'bowling', title: 'Bowling', minPlayers: 1, maxPlayers: 4, howTo,
@@ -10,14 +11,20 @@ export default {
     const { players } = ctx;
     const game = stage(ctx, { sky: '#96d9dd', target: [0, .35, -5.5], camera: [0, 2.8, 4.7] });
     const { scene } = game;
+    const twist = twistInput(game);
     const physics = new LanePhysics();
     const scores = players.map(() => new BowlingScore());
     const tilt = new Map();
-    const wood = ['#e9b87f', '#f2ca94', '#e3ac75', '#f9d2a0', '#ecc08e'];
     box(scene, '#3d9a91', [65, .3, 65], [0, -.39, 0]);
-    for (let i = 0; i < 15; i++) {
-      box(scene, wood[i % wood.length], [.147, .14, 13.7], [(i - 7) * .148, -.071, -4.35]);
-    }
+    box(scene, '#d7a472', [2.22, .14, 13.7], [0, -.071, -4.35]);
+    surface(scene, woodTexture(), 2.22, 13.7, 0, .006, -4.35);
+    crowd(scene, { x: 1, y: -.12, z: -12.7, width: 12 });
+    box(scene, '#84c5ae', [2.3, .23, 3], [2.78, -.16, -.1]);
+    const team = players.map((player, i) => {
+      const character = figure(scene, player.color, 2.5 + (i % 2) * .9, -.85 - Math.floor(i / 2) * 1.05);
+      character.group.scale.setScalar(.68);
+      return character;
+    });
     for (const side of [-1, 1]) {
       box(scene, '#38736d', [.31, .12, 13.7], [side * 1.26, -.095, -4.35]);
       box(scene, '#e5fbbe', [.11, .18, 13.7], [side * 1.47, -.105, -4.35]);
@@ -34,6 +41,7 @@ export default {
       scene.add(pin);
       return pin;
     });
+    game.watch(ball, ...pins, ...team.map((character) => character.group));
     const arrow = new THREE.Group();
     scene.add(arrow);
     box(arrow, '#16434a', [.055, .01, .95], [0, .008, .23]);
@@ -41,6 +49,7 @@ export default {
     tip.rotation.x = -Math.PI / 2;
     let turn = 0, aim = 0, phase = 'aim', pause = 0, nextFrame = false, needsRack = false, contacted = false;
     let left = false, right = false, aimRepeat = 0, shotPower = 0;
+    let animation = 0, celebration = false, missed = false, captured = false;
 
     function updateRows() {
       scores.forEach((score, index) => {
@@ -57,6 +66,8 @@ export default {
       ball.material.color.set(players[turn].color);
       phase = 'aim';
       left = right = false;
+      celebration = false;
+      missed = false;
       const score = scores[turn];
       game.say(players[turn].name + ' · Frame ' + score.current + ' · Roll ' + (score.frames.at(-1).length + 1),
         'D-pad left / right to aim · Swing to bowl');
@@ -84,12 +95,16 @@ export default {
     game.on('swing', (event) => {
       const player = players[turn];
       if (phase !== 'aim' || event.playerId !== player.id) return;
-      const spin = clamp(((tilt.get(player.id) || 0) / 70) + (Number(event.direction?.x) || 0) * .65, -1, 1);
+      const turnSpin = twist.take(player.id);
+      const spin = clamp(Math.abs(turnSpin) > .12 ? turnSpin : ((tilt.get(player.id) || 0) / 70) + (Number(event.direction?.x) || 0) * .65, -1, 1);
       shotPower = power(event);
       physics.throw(aim, shotPower, spin);
       phase = 'roll';
       contacted = false;
+      animation = 0;
+      captured = false;
       game.say(player.name + ' · Ball in play');
+      if (Math.abs(turnSpin) > .27) game.say(player.name + ' · Hook shot');
       game.cue('whoosh', player, 20);
     });
 
@@ -97,6 +112,8 @@ export default {
     return {
       update(dt) {
         dt = clamp(dt, 0, .05);
+        twist.step(dt);
+        animation += dt;
         if (phase === 'aim' && left !== right && (aimRepeat -= dt) <= 0) {
           move(left ? -1 : 1);
           aimRepeat = .085;
@@ -108,6 +125,10 @@ export default {
             game.cue('hit', players[turn], 32);
             game.impact(new THREE.Vector3(physics.ball.position.x, .4, -8.6), players[turn].color,
               shotPower > .8 && Math.abs(physics.ball.position.x) < .42);
+            if (shotPower > .67 && Math.abs(physics.ball.position.x) < .43) {
+              captured = true;
+              game.replay();
+            }
           }
           if (fallen !== null) {
             const score = scores[turn];
@@ -118,9 +139,14 @@ export default {
             needsRack = result.reset;
             if (mark === 'X' || mark === '/') {
               const strike = mark === 'X';
+              celebration = true;
               game.cue(strike ? 'strike' : 'cheer', players[turn], strike ? 90 : 45);
               game.impact(new THREE.Vector3(0, .6, -8.8), players[turn].color, true, strike ? 'STRIKE!' : 'SPARE!');
-            } else if (!fallen) game.cue('fail');
+              if (strike && !captured) game.replay();
+            } else if (!fallen) {
+              missed = true;
+              game.cue('fail');
+            }
             game.say(fallen === 1 ? '1 pin down' : fallen + ' pins down');
             updateRows();
             pause = mark === 'X' || mark === '/' ? 1.28 : .86;
@@ -146,6 +172,19 @@ export default {
         ball.visible = ball.position.z > -10.7;
         arrow.position.x = aim;
         arrow.visible = phase === 'aim';
+        team.forEach((character, i) => {
+          const actor = i === turn, blend = 1 - Math.exp(-dt * 7);
+          character.group.position.x = mix(character.group.position.x,
+            actor ? 1.64 + aim * .13 : 2.5 + (i % 2) * .9, blend);
+          character.group.position.z = mix(character.group.position.z,
+            actor ? .55 : -.85 - Math.floor(i / 2) * 1.05, blend);
+          character.group.rotation.y = mix(character.group.rotation.y, actor ? 2.5 : -.46, blend);
+          character.group.rotation.z *= Math.exp(-dt * 8);
+          character.group.position.y = 0;
+          if (actor && celebration && phase === 'settle') pose(character, 1 - pause / 1.28, 'cheer');
+          else if (actor && missed && phase === 'settle') pose(character, 1 - pause / .86, 'fall', .55);
+          else pose(character, actor && phase === 'roll' ? Math.min(1, animation * 1.9) : 0);
+        });
         physics.pins.forEach(({ body, cleared }, i) => {
           pins[i].visible = !cleared;
           pins[i].position.copy(body.position);

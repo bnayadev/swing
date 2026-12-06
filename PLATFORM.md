@@ -74,7 +74,7 @@ phone disconnects and when the game is paused, so a game never sees a button stu
 
 A short tap (under 250 ms) on an A key also fires a medium `swing` (speed 0.55, direction `{0,0,-1}`).
 Pressing one of a player's keys in the lobby or library seats that player. `Escape` or `H` is Home.
-`M` mutes the console.
+`M` mutes the console. `L` locks or unlocks the room (a locked room turns away new phones).
 
 ## Platform behaviour to know about
 
@@ -86,7 +86,12 @@ Pressing one of a player's keys in the lobby or library seats that player. `Esca
 - After `finish`, input to the game stops, `update` keeps running for about 0.9 seconds so a final
   flourish can play, then the results screen appears. `destroy()` runs when the players leave results.
 - Libraries are resolved by the console's import map (`index.html`): `three`, `cannon-es`, `peerjs`
-  and `qrcode` are available. Add new CDN modules there.
+  and `qrcode` are available, served from `vendor/`. A game may import only those and its own files:
+  the page's Content-Security-Policy blocks every other origin (no CDN imports, no `fetch` to other sites).
+  To add a library, vendor it and follow `vendor/VENDOR.md` (the import map is allowed by hash, so
+  changing it needs a new hash in the CSP).
+- Never put player names or any other text from phones into `innerHTML`; use `textContent`. Names and
+  colors come from the platform (`ctx.players`) and are fixed, but the habit keeps games safe.
 
 ## Testing
 

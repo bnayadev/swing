@@ -1,6 +1,6 @@
 ﻿import { Peer } from 'peerjs';
 import { SwingDetector } from './swing.js';
-import { ROOM_PATTERN, onColor, peerId, setStatus } from './shared.js';
+import { PLAYER_SLOTS, ROOM_PATTERN, CLIENT_ID_PATTERN, onColor, peerId, setStatus } from './shared.js';
 
 const $ = (id) => document.getElementById(id);
 const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
@@ -10,10 +10,10 @@ const detector = new SwingDetector();
 // A per-tab id: a reload (or a Wi-Fi blip) gets the same player slot back.
 // sessionStorage, not localStorage, so two tabs on one computer count as two phones.
 let clientId = (() => {
-  const make = () => (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
+  const make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
   try {
     let id = sessionStorage.getItem('swing-client');
-    if (!id) sessionStorage.setItem('swing-client', id = make());
+    if (!CLIENT_ID_PATTERN.test(id || '')) sessionStorage.setItem('swing-client', id = make());
     return id;
   } catch {
     return make();
@@ -161,14 +161,20 @@ window.addEventListener('blur', releaseAll);
 
 // ---------- identity ----------
 
-function showIdentity(player) {
-  identity = player;
+// The console only gets to say which seat (0-3) this phone has. Name and color come from our own
+// table, so a hostile console can't put text or CSS into this page.
+function showIdentity(seat) {
+  const index = Number.isInteger(seat?.index) && seat.index >= 0 && seat.index < PLAYER_SLOTS.length ? seat.index : null;
+  if (index === null) return false;
+  const player = PLAYER_SLOTS[index];
+  identity = { ...player, index };
   $('rm-name').textContent = player.name;
   $('rm-color').textContent = player.colorName.toUpperCase();
   document.body.style.setProperty('--pc', player.color);
   document.body.style.setProperty('--on-pc', onColor(player.color));
-  document.querySelectorAll('#rm-leds li').forEach((led, i) => led.classList.toggle('on', i === player.index));
+  document.querySelectorAll('#rm-leds li').forEach((led, i) => led.classList.toggle('on', i === index));
   document.title = `SWING | ${player.name} ${player.colorName}`;
+  return true;
 }
 
 function showOverlay(title, text, canRetry = true) {
@@ -214,13 +220,14 @@ function connect() {
     channel.on('open', () => channel.send({ type: 'hello', clientId }));
     channel.on('data', (message) => {
       if (peer !== attempt || !message) return;
-      if (message.type === 'full') {
+      if (message.type === 'full' || message.type === 'locked') {
         clearTimeout(timeout);
         peer = null;
         conn = null;
         retries = 99;
-        setConn('lost', 'Room is full');
-        showOverlay('Room is full', 'Four players are already in. Wait for a spot, then try again.');
+        const full = message.type === 'full';
+        setConn('lost', full ? 'Room is full' : 'Room is locked');
+        showOverlay(full ? 'Room is full' : 'Room is locked', full ? 'Four players are already in. Wait for a spot, then try again.' : 'The host has locked this room to new players.');
       } else if (message.type === 'replaced') {
         clearTimeout(timeout);
         peer = null;
@@ -231,15 +238,15 @@ function connect() {
       } else if (message.type === 'welcome') {
         clearTimeout(timeout);
         retries = 0;
-        if (typeof message.clientId === 'string' && message.clientId) {
+        if (typeof message.clientId === 'string' && CLIENT_ID_PATTERN.test(message.clientId)) {
           clientId = message.clientId;
           try { sessionStorage.setItem('swing-client', clientId); } catch { /* private mode */ }
         }
+        if (!showIdentity(message.player)) return;
         $('rm-overlay').hidden = true;
-        showIdentity(message.player);
         setConn('connected', 'Connected');
       } else if (message.type === 'phase') {
-        if (message.text) setStatus(status, message.text, 'connected');
+        if (typeof message.text === 'string' && message.text) setStatus(status, message.text.slice(0, 120), 'connected');
       } else if (message.type === 'vibrate') {
         const ms = Number(message.ms);
         if (Number.isFinite(ms) && ms > 0) buzz(Math.min(ms, 2000));

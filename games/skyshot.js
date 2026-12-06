@@ -1,4 +1,5 @@
-﻿import { THREE, clamp, mesh, sphere, stage } from './_stage.js';
+import { THREE, angleDelta, clamp, crowd, figure, mesh, pose, sphere, stage } from './_stage.js';
+import { skyTexture } from './_look.js';
 
 const roundTime = 60;
 const waveTime = 12;
@@ -12,12 +13,14 @@ const targetTypes = [
   { id: 'balloon', points: 10, width: .044, height: .059, speed: 1, color: '#f35d79' },
   { id: 'clay', points: 15, width: .051, height: .031, speed: 1.24, color: '#f78542' },
   { id: 'saucer', points: 25, width: .046, height: .031, speed: 1.45, color: '#6869d8' },
+  { id: 'power', points: 15, width: .045, height: .05, speed: 1.24, color: '#42eff1' },
 ];
 
 const howTo = [
   'Point at the center and press B to recenter.',
   'Point the phone to aim and press A to shoot.',
   'Gold targets score double. Consecutive hits build a combo.',
+  'Shoot the glowing lightning target to shake rivals’ aim for three seconds.',
   'Score the most in 60 seconds.',
 ];
 const css = `
@@ -34,18 +37,22 @@ const css = `
     background:#153744; color:#fffef1; font-size:11px; font-weight:800; white-space:nowrap; }
   .sky-hit { position:absolute; left:50%; top:50%; border:3px solid #fff57e; border-radius:50%;
     width:56px; height:56px; transform:translate(-50%,-50%); opacity:0; }
+  .sky-reticle[data-shaken] .sky-tag { background:#84375a; }
   @media(prefers-reduced-motion:reduce) { .sky-ring { transition:none; transform:none; } }
 `;
-
-function angleDelta(angle, center) {
-  return ((angle - center) % 360 + 540) % 360 - 180;
-}
 
 function model(parent, type, gold) {
   const group = new THREE.Group();
   const color = gold ? goldColor : type.color;
   parent.add(group);
-  if (type.id === 'balloon') {
+  if (type.id === 'power') {
+    const token = mesh(new THREE.OctahedronGeometry(1), color, 0, 0, 0, group);
+    token.scale.z = .48;
+    const bolt = new THREE.Shape();
+    bolt.moveTo(.04, .74); bolt.lineTo(-.49, -.12); bolt.lineTo(-.06, -.12);
+    bolt.lineTo(-.23, -.7); bolt.lineTo(.49, .17); bolt.lineTo(.07, .17); bolt.closePath();
+    mesh(new THREE.ExtrudeGeometry(bolt, { depth: .025, bevelEnabled: false }), '#fff8a6', 0, 0, .51, group);
+  } else if (type.id === 'balloon') {
     const balloon = sphere(group, color, 1, [0, 0, 0]);
     balloon.scale.set(.83, 1, .63);
     mesh(new THREE.ConeGeometry(.15, .25, 10), color, 0, -1.01, 0, group);
@@ -74,6 +81,7 @@ export default {
   create(ctx) {
     const game = stage(ctx, { sky: '#87daf2', target: [0, 0, 0], camera: [0, 0, cameraDistance] });
     const { hud, scene } = game;
+    scene.background = skyTexture();
     const style = document.createElement('style');
     style.textContent = css;
     hud.append(style);
@@ -87,11 +95,17 @@ export default {
       reticle.setAttribute('aria-hidden', 'true');
       hud.append(reticle);
       const x = [.42, .57, .48, .63][i], y = [.5, .55, .63, .44][i];
+      const character = figure(scene, player.color, 0, 0);
+      character.group.rotation.y = Math.PI * .82;
+      character.group.scale.setScalar(.72);
       return [player.id, {
-        player, i, reticle, x, y, aimX: x, aimY: y, sample: null, center: null,
+        player, character, i, reticle, x, y, shownX: x, shownY: y, aimX: x, aimY: y, sample: null, center: null,
         keys: new Set(), heldA: false, recoil: 0, spark: 0, score: 0, streak: 0, message: '', feedback: 0,
+        jam: 0, animation: 0, celebrate: false,
       }];
     }));
+    game.watch(...[...players.values()].map((player) => player.character.group));
+    const spectators = crowd(scene, { y: -5.4, z: -4.3, width: 22 });
     const scenery = new THREE.Group();
     scene.add(scenery);
     for (const [x, y, scale] of [[-.88, .43, 1.25], [-.48, -.45, .8], [.16, .37, .68], [.72, -.58, 1.2], [1.05, .13, .9]]) {
@@ -119,7 +133,7 @@ export default {
     }
     function rows() {
       for (const player of players.values()) {
-        game.row(player.i, player.score, player.feedback > 0 ? player.message :
+        game.row(player.i, player.score, player.jam > 0 ? 'Aim shaken' : player.feedback > 0 ? player.message :
           (player.streak ? player.streak + ' streak  ×' + multiplier(player) : '×1'));
       }
     }
@@ -133,11 +147,13 @@ export default {
       player.center = player.sample;
       player.aimX = player.x = .5;
       player.aimY = player.y = .5;
+      player.shownX = player.x;
+      player.shownY = player.y;
       positionReticle(player);
     }
     function positionReticle(player) {
-      player.reticle.style.left = player.x * 100 + '%';
-      player.reticle.style.top = player.y * 100 + '%';
+      player.reticle.style.left = player.shownX * 100 + '%';
+      player.reticle.style.top = player.shownY * 100 + '%';
     }
     function placeTarget(target) {
       target.object.position.copy(world(target.x, target.y));
@@ -145,31 +161,36 @@ export default {
       target.object.scale.set(visibleHeight * target.type.width, visibleHeight * target.type.height, .5);
     }
     function spawn() {
-      const index = spawned++ % targetTypes.length;
+      const sequence = spawned++;
+      const index = players.size > 1 && spawned % 9 === 0 ? 3 : sequence % 3;
       const type = targetTypes[index];
-      const gold = spawned % 6 === 0 || (spawned > 3 && Math.random() < .1);
+      const gold = index !== 3 && (spawned % 6 === 0 || (spawned > 3 && Math.random() < .1));
       const direction = spawned % 2 ? 1 : -1;
       const lane = spawned % 4;
       const baseY = .3 + lane * .118 + (Math.random() - .5) * .076;
       const object = templates[index][Number(gold)].clone();
       scene.add(object);
-      const target = { type, gold, direction, lane, baseY, y: baseY, x: direction > 0 ? -.075 : 1.075, age: 0, object };
+      const target = { type, gold, direction, lane, baseY, y: baseY, x: direction > 0 ? -.075 : 1.075,
+        age: 0, object, unwatch: game.watch(object) };
       active.push(target);
       placeTarget(target);
     }
     function removeTarget(index) {
+      active[index].unwatch();
       scene.remove(active[index].object);
       active.splice(index, 1);
     }
     function shoot(player) {
       game.cue('click');
       player.recoil = .12;
+      player.animation = .45;
+      player.celebrate = false;
       player.reticle.style.setProperty('--kick', '1.33');
       let hit = -1, nearest = 1;
       for (const [index, target] of active.entries()) {
         if (target.x < 0 || target.x > 1) continue;
-        const dx = (player.x - target.x) / (target.type.width / aspect);
-        const dy = (player.y - target.y) / target.type.height;
+        const dx = (player.shownX - target.x) / (target.type.width / aspect);
+        const dy = (player.shownY - target.y) / target.type.height;
         const distance = dx * dx + dy * dy;
         if (distance < nearest) {
           hit = index;
@@ -187,8 +208,17 @@ export default {
         player.score += earned;
         player.message = '+' + earned + (bonus > 1 ? '  ×' + bonus : target.gold ? '  GOLD' : '');
         player.spark = .24;
+        player.celebrate = target.gold || target.type.id === 'power';
+        if (player.celebrate) player.animation = .7;
         game.cue('hit', player.player, target.gold ? 75 : 36);
-        game.impact(target.object.position, target.gold ? goldColor : player.player.color, target.gold);
+        if (target.type.id === 'power') {
+          player.message = 'Rivals shaken!';
+          for (const rival of players.values()) if (rival !== player) rival.jam = 3;
+          game.cue('strike');
+        }
+        game.impact(target.object.position, target.gold ? goldColor : player.player.color, player.celebrate,
+          target.type.id === 'power' ? 'AIM SHOCK!' : '');
+        if (player.celebrate) game.replay();
         removeTarget(hit);
       }
       player.feedback = .72;
@@ -274,15 +304,30 @@ export default {
           const axis = (positive, negative) => Number(player.keys.has(positive)) - Number(player.keys.has(negative));
           player.aimX = clamp(player.aimX + axis('right', 'left') * dt * .72, marginX, 1 - marginX);
           player.aimY = clamp(player.aimY + axis('down', 'up') * dt * .86, marginY, 1 - bottomMargin);
-          player.x += (player.aimX - player.x) * blend;
-          player.y += (player.aimY - player.y) * blend;
+          const response = player.jam > 0 && reduced.matches ? blend * .4 : blend;
+          player.x += (player.aimX - player.x) * response;
+          player.y += (player.aimY - player.y) * response;
           player.x = clamp(player.x, marginX, 1 - marginX);
           player.y = clamp(player.y, marginY, 1 - bottomMargin);
+          const jammed = player.jam > 0;
+          player.jam = Math.max(0, player.jam - dt);
+          if (jammed && !player.jam) changed = true;
+          const strength = jammed && !reduced.matches ? Math.min(1, player.jam * 7) : 0;
+          player.shownX = clamp(player.x + Math.sin(elapsed * 43 + player.i) * strength * .018, marginX, 1 - marginX);
+          player.shownY = clamp(player.y + Math.cos(elapsed * 51 + player.i) * strength * .024, marginY, 1 - bottomMargin);
+          player.reticle.toggleAttribute('data-shaken', jammed);
           positionReticle(player);
           if (player.recoil > 0 && (player.recoil -= dt) <= 0) player.reticle.style.setProperty('--kick', '1');
           if (player.spark > 0) player.spark = Math.max(0, player.spark - dt);
           player.reticle.children[2].style.opacity = reduced.matches ? '0' : String(player.spark / .24);
           if (player.feedback > 0 && (player.feedback -= dt) <= 0) changed = true;
+          player.animation = Math.max(0, player.animation - dt);
+          const base = world((player.i + 1) / (players.size + 1), .965);
+          player.character.group.position.set(base.x, base.y, -.2);
+          player.character.group.rotation.y = Math.PI * .82 + (player.x - .5) * .7;
+          player.character.group.rotation.z = jammed ? Math.sin(elapsed * 15) * strength * .13 : 0;
+          pose(player.character, 1 - player.animation / (player.celebrate ? .7 : .45),
+            player.celebrate ? 'cheer' : 'swing', 1, base.y);
         }
         if (changed) rows();
         scenery.children.forEach((cloud, i) => {
@@ -290,6 +335,7 @@ export default {
           cloud.position.set((position.x + i * .025) * worldHeight * aspect * .59 - elapsed * .033,
             position.y * worldHeight * 1.16, -4 - i * .25);
         });
+        spectators.position.y = -visibleHeight * .61;
         game.draw(dt);
       },
       destroy: game.destroy,

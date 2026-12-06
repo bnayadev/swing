@@ -1,7 +1,11 @@
 ﻿// Constants and helpers shared by the console (index.html) and the phone remote (remote.html).
 
-export const ROOM_PATTERN = /^[A-F0-9]{8}$/;
+// Room codes are 80 random bits (20 hex characters) from crypto.getRandomValues.
+export const ROOM_PATTERN = /^[A-F0-9]{20}$/;
 export const peerId = (room) => 'swing-arcade-' + room;
+// What a phone may use as its reconnect id: letters, digits, dash and underscore, 8-80 characters.
+export const CLIENT_ID_PATTERN = /^[\w-]{8,80}$/;
+export const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export const MAX_PLAYERS = 4;
